@@ -1,0 +1,25 @@
+{
+  "name": "agent-guardrails",
+  "version": "0.1.0",
+  "description": "Guardrails for unattended coding agents: secrets deny, destructive-git ask, config protection, CLAUDE.md budget, verify-before-done, token metering.",
+  "license": "Apache-2.0",
+  "author": "Maciej Lewandowski",
+  "bin": {
+    "agent-guardrails-secrets-scan": "bin/secrets-scan.js"
+  },
+  "scripts": {
+    "test": "node test/test.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "keywords": [
+    "claude-code",
+    "codex",
+    "ai-agents",
+    "guardrails",
+    "hooks",
+    "security",
+    "secrets-detection"
+  ]
+}

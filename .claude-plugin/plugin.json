@@ -1,0 +1,8 @@
+{
+  "name": "agent-guardrails",
+  "version": "0.1.0",
+  "description": "Guardrails for unattended coding agents: secrets deny, destructive-git ask, config protection, CLAUDE.md budget, verify-before-done, token metering. Fail-open, chained in one spawn, measured friction.",
+  "author": {
+    "name": "Maciej Lewandowski"
+  }
+}

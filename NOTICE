@@ -1,0 +1,5 @@
+agent-guardrails
+Copyright 2026 Maciej Lewandowski
+
+Guardrail hooks for unattended coding agents, extracted and generalized
+from the author's production claude-tools suite.
