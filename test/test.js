@@ -134,6 +134,66 @@ ok('config: editing regular file -> silent',
     JSON.stringify(data && data.tokens));
 }
 
+// --- review findings pinned -------------------------------------------------
+ok('secrets: MultiEdit edits[].new_string is scanned (was the primary deny bypass)',
+  dispatch('secrets-guard', { tool_name: 'MultiEdit', tool_input: { file_path: 'src/a.js',
+    edits: [{ old_string: 'x', new_string: 'const k = "AKIAIOSFODNN7EXAMPLE"' }] } })
+    .includes('"permissionDecision":"deny"'));
+ok('secrets: modern OpenAI sk-proj key -> deny',
+  dispatch('secrets-guard', { tool_name: 'Write', tool_input: { file_path: 'src/a.js',
+    content: 'sk-proj-' + 'Ab1'.repeat(10) } }).includes('"permissionDecision":"deny"'));
+ok('secrets: GitHub fine-grained PAT -> deny',
+  dispatch('secrets-guard', { tool_name: 'Write', tool_input: { file_path: 'src/a.js',
+    content: 'github_pat_' + 'A1_'.repeat(10) } }).includes('"permissionDecision":"deny"'));
+ok('secrets: >1MB payload no longer disables the guard',
+  dispatch('secrets-guard', { tool_name: 'Write', tool_input: { file_path: 'src/big.js',
+    content: 'A'.repeat(1200000) + ' AKIAIOSFODNN7EXAMPLE' } }).includes('"permissionDecision":"deny"'));
+ok('git: case-insensitive (Git Reset --Hard on Windows) -> ask',
+  gitAsk('Git Reset --Hard HEAD~1').includes('"permissionDecision":"ask"'));
+ok('git: combined short flags push -fu -> ask',
+  gitAsk('git push -fu origin main').includes('"permissionDecision":"ask"'));
+ok('git: checkout with ref before -- (git checkout HEAD -- .) -> ask',
+  gitAsk('git checkout HEAD -- .').includes('"permissionDecision":"ask"'));
+ok('git: restore --staged --worktree (destructive combo) -> ask',
+  gitAsk('git restore --staged --worktree .').includes('"permissionDecision":"ask"'));
+ok('git: checkout -b feature (branch create) -> SILENT',
+  gitAsk('git checkout -b feature') === '');
+ok('git: push --follow-tags -> SILENT',
+  gitAsk('git push --follow-tags origin main') === '');
+{
+  // cost-guard dedups repeated usage lines by message.id (was ~2.3x overcount)
+  const costDir = tmp();
+  const transcript = path.join(tmp(), 'dedup.jsonl');
+  const line = JSON.stringify({ type: 'assistant',
+    message: { id: 'msg_1', model: 'claude-sonnet-x',
+      usage: { input_tokens: 1000, output_tokens: 500, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 } } });
+  fs.writeFileSync(transcript, line + '\n' + line + '\n' + line + '\n');
+  dispatch('cost-guard', { session_id: 'cg-dedup', transcript_path: transcript }, { GUARD_COST_DIR: costDir });
+  const snap = fs.readdirSync(costDir).find((f) => f.endsWith('.json'));
+  const data = JSON.parse(fs.readFileSync(path.join(costDir, snap), 'utf8'));
+  ok('cost: same message.id counted once', data.tokens.input === 1000, JSON.stringify(data.tokens));
+}
+{
+  // verify-guard gives up for the SESSION after the cap (no endless 3-block cycles)
+  const proj = tmp();
+  execFileSync('git', ['init', '-q'], { cwd: proj });
+  fs.writeFileSync(path.join(proj, 'a.txt'), 'dirty');
+  fs.mkdirSync(path.join(proj, '.agent-guardrails'), { recursive: true });
+  fs.writeFileSync(path.join(proj, '.agent-guardrails', 'verify.json'),
+    JSON.stringify({ commands: ['"' + process.execPath + '" -e "process.exit(1)"'], maxAttempts: 1 }));
+  const stateDir = tmp();
+  const env = { GUARD_VERIFY_STATE_DIR: stateDir };
+  dispatch('verify-guard', { session_id: 'vg-giveup', cwd: proj }, env);           // block (attempt 1)
+  const gaveUp = dispatch('verify-guard', { session_id: 'vg-giveup', cwd: proj }, env); // cap -> notice
+  ok('verify: cap produces give-up notice', gaveUp.includes('giving up'));
+  const after = dispatch('verify-guard', { session_id: 'vg-giveup', cwd: proj }, env);
+  ok('verify: after give-up stays silent (no fresh block cycle)', after === '');
+  fs.writeFileSync(path.join(proj, '.agent-guardrails', 'verify.json'),
+    JSON.stringify({ commands: ['"' + process.execPath + '" -e "process.exit(0)"'] }));
+  ok('verify: a pass re-arms the guard',
+    dispatch('verify-guard', { session_id: 'vg-giveup', cwd: proj }, env) === '');
+}
+
 // --- dispatcher chain semantics ---------------------------------------------
 ok('chain: first non-null output wins (deny beats later hooks)',
   dispatch('secrets-guard,git-guard', { tool_name: 'Bash', tool_input: { command: 'echo "sk-ant-abcdefghij0123456789" && git reset --hard' } })

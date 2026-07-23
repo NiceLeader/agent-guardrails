@@ -23,6 +23,9 @@ function* walk(dir) {
     if (e.isDirectory()) {
       if (!SKIP_DIRS.has(e.name)) yield* walk(full);
     } else if (e.isFile()) {
+      // .env files are WHERE this tool tells you to keep secrets - flagging
+      // them locally contradicts our own advice (they are untracked in git).
+      if (/^.env(..+)?$/.test(e.name)) continue;
       yield full;
     }
   }

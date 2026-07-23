@@ -2,7 +2,7 @@
 
 [![test](https://github.com/NiceLeader/agent-guardrails/actions/workflows/test.yml/badge.svg)](https://github.com/NiceLeader/agent-guardrails/actions/workflows/test.yml)
 
-**Guardrails for coding agents you actually leave unattended: secrets, destructive git, config weakening, context bloat, verify-before-done, token metering. Measured friction: ~0.4 asks per day, zero false positives on a month of real multi-agent history.**
+**Guardrails for coding agents you actually leave unattended: secrets, destructive git, config weakening, context bloat, verify-before-done, token metering. Measured friction (destructive-git guard): ~0.4 asks per day, zero false positives on a month of real multi-agent history.**
 
 Coding agents with shell access will eventually type `git reset --hard` at the
 wrong moment, paste an API key into a source file, or declare "done!" while the
@@ -47,8 +47,14 @@ guards go first.
 
 ## Install
 
-**As a Claude Code plugin:** add this repo, done - `hooks/hooks.json` wires
-all six guards with sane chains.
+**As a Claude Code plugin:**
+
+```
+/plugin marketplace add NiceLeader/agent-guardrails
+/plugin install agent-guardrails@agent-guardrails
+```
+
+`hooks/hooks.json` wires all six guards with sane chains.
 
 **Manually / other runtimes:** any agent that speaks the hooks stdin-JSON
 contract (`tool_name`, `tool_input`, `cwd`, `session_id` - Codex CLI does) can
@@ -71,11 +77,26 @@ that have nothing to do with the agent's work.
 
 ## Tuning
 
-- `GUARD_HOOK_PROFILE` = `minimal` (secrets only) / `standard` (default) / `strict`
+- `GUARD_HOOK_PROFILE` = `minimal` (secrets only) / `standard` (default, everything)
 - `GUARD_DISABLED_HOOKS` = comma-separated ids to switch off
 - `GUARD_CLAUDE_MD_MAX` = line budget for claude-md-guard (default 200)
 - `GUARD_VERIFY_CMD` = one-off verify command override
+- `GUARD_VERIFY_STATE_DIR` = where verify-guard keeps per-session attempt state
 - `GUARD_COST_DIR`, `GUARD_COST_WARN_USD` = cost snapshots dir / opt-in warning
+
+Timeout math for verify-guard: the hook-level timeout in hooks.json is 600s
+total; verify.json's `timeout` is per command (default 120s). Keep
+`commands.length x timeout` under the hook budget or a slow suite gets killed
+mid-run - which fails open, i.e. no verification at all.
+
+## Scope honestly stated
+
+These guards protect against **accidents, not adversaries**. A hostile agent
+could edit `.agent-guardrails/verify.json`, split a secret across two edits,
+or otherwise route around a fail-open system - by design: a guard suite that
+can hard-lock your agent is worse than one that can be circumvented. For the
+after-the-fact layer that catches what slipped through, pair with the
+flight recorder below.
 
 ## Measured, not vibes
 

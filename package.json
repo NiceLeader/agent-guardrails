@@ -21,5 +21,13 @@
     "hooks",
     "security",
     "secrets-detection"
-  ]
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/NiceLeader/agent-guardrails.git"
+  },
+  "homepage": "https://github.com/NiceLeader/agent-guardrails#readme",
+  "bugs": {
+    "url": "https://github.com/NiceLeader/agent-guardrails/issues"
+  }
 }

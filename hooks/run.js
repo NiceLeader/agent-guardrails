@@ -5,7 +5,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const MAX_STDIN = 1024 * 1024;
+const MAX_STDIN = 64 * 1024 * 1024;
 const PROFILES = ['minimal', 'standard', 'strict'];
 // hookId -> minimum profile at which the hook is active
 const REGISTRY = {
@@ -26,21 +26,19 @@ function main() {
     .filter((id) => id && id in REGISTRY);
   if (hookIds.length === 0) return;
 
-  // Optional origin tag (e.g. `run.js audit-log origin=codex`) so the same
-  // handlers can serve other agents (Codex hooks speak the same contract) and
-  // the trails stay attributable. argv, not env: shell-agnostic in hook commands.
-  const originArg = (process.argv[3] || '').match(/^origin=([A-Za-z0-9_-]{1,32})$/);
-  if (originArg) process.env.GUARD_ORIGIN = originArg[1];
-
   const disabled = (process.env.GUARD_DISABLED_HOOKS || '')
     .split(',').map((s) => s.trim()).filter(Boolean);
 
   let profile = (process.env.GUARD_HOOK_PROFILE || 'standard').toLowerCase();
   if (!PROFILES.includes(profile)) profile = 'standard';
 
+  // readFileSync(0) reads the COMPLETE payload - nothing is truncated, so
+  // there is no reason to bail on size (an early version dropped >1MB
+  // payloads, which silently disabled every guard for any large Write:
+  // a trivial deny-bypass, caught in review). MAX_STDIN only caps
+  // pathological inputs where JSON.parse time would exceed the hook budget.
   let raw = '';
   try { raw = fs.readFileSync(0, 'utf8'); } catch { return; }
-  // truncated payload = incomplete picture; do not make blocking decisions
   if (!raw || raw.length > MAX_STDIN) return;
 
   let input;

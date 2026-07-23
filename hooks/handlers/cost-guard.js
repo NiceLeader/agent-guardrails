@@ -51,6 +51,11 @@ module.exports.run = function run(input) {
 
   const tok = { input: 0, output: 0, cacheWrite: 0, cacheRead: 0 };
   let costUsd = 0;
+  // Claude Code writes one transcript line PER CONTENT BLOCK, each repeating
+  // the same message.usage - summing naively overcounts ~2.3x (review
+  // finding, verified on a real transcript: 4,991 usage lines vs 2,191
+  // unique message ids). Count each message id once.
+  const seen = new Set();
 
   for (const line of raw.split('\n')) {
     if (!line) continue;
@@ -62,6 +67,11 @@ module.exports.run = function run(input) {
     }
     const u = e && e.message && e.message.usage;
     if (!u) continue;
+    const id = e.message.id;
+    if (id) {
+      if (seen.has(id)) continue;
+      seen.add(id);
+    }
 
     const i = num(u.input_tokens);
     const o = num(u.output_tokens);

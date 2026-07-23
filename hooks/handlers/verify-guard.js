@@ -52,11 +52,14 @@ function stateFile(session) {
   const s = String(session || 'unknown').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 64) || 'unknown';
   return path.join(dir, s + '.json');
 }
-function readAttempts(f) {
-  try { return Number(JSON.parse(fs.readFileSync(f, 'utf8')).attempts) || 0; } catch { return 0; }
+function readState(f) {
+  try {
+    const s = JSON.parse(fs.readFileSync(f, 'utf8'));
+    return { attempts: Number(s.attempts) || 0, gaveUp: !!s.gaveUp };
+  } catch { return { attempts: 0, gaveUp: false }; }
 }
-function writeAttempts(f, n) {
-  try { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, JSON.stringify({ attempts: n })); } catch {}
+function writeState(f, state) {
+  try { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, JSON.stringify(state)); } catch {}
 }
 function clearState(f) { try { fs.rmSync(f, { force: true }); } catch {} }
 
@@ -85,19 +88,23 @@ module.exports.run = function run(input) {
   const fail = runVerify(cwd, cfg);
   const sf = stateFile(input.session_id);
 
-  if (!fail) { clearState(sf); return null; } // passed -> allow, reset
+  if (!fail) { clearState(sf); return null; } // passed -> allow, reset (also re-arms after a give-up)
 
-  const attempts = readAttempts(sf);
-  if (attempts >= cfg.maxAttempts) {
-    // bail out: don't loop forever on a broken approach
-    clearState(sf);
+  const state = readState(sf);
+  if (state.gaveUp) return null; // already gave up this session; stay silent until a pass re-arms
+  if (state.attempts >= cfg.maxAttempts) {
+    // Give up FOR THE SESSION, not just for one cycle: clearing state here
+    // used to re-arm a fresh block-cycle on the very next Stop, so a
+    // permanently broken check produced an endless 3-blocked-1-free loop
+    // (review finding). gaveUp persists until verify actually passes.
+    writeState(sf, { attempts: state.attempts, gaveUp: true });
     return { systemMessage: '⚠️ verify still failing after ' + cfg.maxAttempts
-      + ' attempts (' + fail.command + ') - letting the turn through; fix manually.' };
+      + ' attempts (' + fail.command + ') - giving up for this session; fix manually.' };
   }
-  writeAttempts(sf, attempts + 1);
+  writeState(sf, { attempts: state.attempts + 1, gaveUp: false });
   return {
     decision: 'block',
     reason: 'Verification failed - do not finish yet.\n$ ' + fail.command + '\n' + fail.output
-      + '\n\nFix the failure above, then finish. (attempt ' + (attempts + 1) + '/' + cfg.maxAttempts + ')',
+      + '\n\nFix the failure above, then finish. (attempt ' + (state.attempts + 1) + '/' + cfg.maxAttempts + ')',
   };
 };

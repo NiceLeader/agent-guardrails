@@ -1,0 +1,13 @@
+{
+  "name": "agent-guardrails",
+  "owner": {
+    "name": "Maciej Lewandowski"
+  },
+  "plugins": [
+    {
+      "name": "agent-guardrails",
+      "source": "./",
+      "description": "Guardrails for unattended coding agents: secrets deny, destructive-git ask, config protection, CLAUDE.md budget, verify-before-done, token metering."
+    }
+  ]
+}

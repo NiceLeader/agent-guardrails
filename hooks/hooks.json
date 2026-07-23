@@ -33,7 +33,7 @@
           {
             "type": "command",
             "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/run.js\" verify-guard",
-            "timeout": 180
+            "timeout": 600
           }
         ]
       }
