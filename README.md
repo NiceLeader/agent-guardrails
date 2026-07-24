@@ -104,7 +104,7 @@ The ask-rate claim comes from replaying these patterns against a full month of
 real audit trails (23k tool calls across two agents): destructive-git asks
 averaged 0.4/day and every single one was a genuinely destructive command. The
 `--force-with-lease` and `restore --staged` exclusions exist because the first
-draft flagged them and that was noise. The test suite (34 cases) pins both
+draft flagged them and that was noise. The test suite (48 cases) pins both
 sides: everything dangerous fires, every named safe variant stays silent.
 
 ## Sister projects
